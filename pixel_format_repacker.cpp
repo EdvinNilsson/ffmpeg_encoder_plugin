@@ -100,6 +100,34 @@ void convertUYVY422ToYUV422P(const char* src, AVFrame* dstFrame, const int width
 }
 
 TARGET_CLONES
+void convertUYVY422ToNV16(const char* src, AVFrame* dstFrame, const int width, const int height) {
+    assert((width & 1) == 0);
+
+    uint8_t* __restrict yPlane = dstFrame->data[0];
+    uint8_t* __restrict uvPlane = dstFrame->data[1];
+    const int yStride = dstFrame->linesize[0];
+    const int uvStride = dstFrame->linesize[1];
+    const int srcStride = width * 2;
+
+    for (int y = 0; y < height; ++y) {
+        const auto* __restrict srcRow = reinterpret_cast<const uint8_t*>(src + y * srcStride);
+        uint8_t* __restrict dstY = yPlane + y * yStride;
+        uint8_t* __restrict dstUV = uvPlane + y * uvStride;
+
+        for (int x = 0; x < width; x += 2) {
+            dstUV[0] = srcRow[0];
+            dstY[0] = srcRow[1];
+            dstUV[1] = srcRow[2];
+            dstY[1] = srcRow[3];
+
+            srcRow += 4;
+            dstY += 2;
+            dstUV += 2;
+        }
+    }
+}
+
+TARGET_CLONES
 void convertV210ToYUV422P10(const char* src, AVFrame* dstFrame, const int width, const int height) {
     assert((width & 1) == 0);
 
@@ -166,6 +194,70 @@ void convertV210ToYUV422P10(const char* src, AVFrame* dstFrame, const int width,
                 dstY[3] = w2 >> 10 & 0x3FF;  // Y3
                 dstU[1] = w1 >> 10 & 0x3FF;  // U1
                 dstV[1] = w2 & 0x3FF;        // V1
+            }
+        }
+    }
+}
+
+TARGET_CLONES
+void convertV210ToP210(const char* src, AVFrame* dstFrame, const int width, const int height) {
+    assert((width & 1) == 0);
+
+    auto* __restrict yPlane = reinterpret_cast<uint16_t*>(dstFrame->data[0]);
+    auto* __restrict uvPlane = reinterpret_cast<uint16_t*>(dstFrame->data[1]);
+
+    const int yStride = dstFrame->linesize[0] / static_cast<int>(sizeof(uint16_t));
+    const int uvStride = dstFrame->linesize[1] / static_cast<int>(sizeof(uint16_t));
+
+    const int srcStride = (width + 47) / 48 * 128;
+    const int fullBlocks = width / 6;
+    const int tailPixels = width % 6;
+
+    for (int y = 0; y < height; ++y) {
+        const auto* __restrict srcRow = reinterpret_cast<const uint32_t*>(src + y * srcStride);
+        uint16_t* __restrict dstY = yPlane + y * yStride;
+        uint16_t* __restrict dstUV = uvPlane + y * uvStride;
+
+        for (int b = 0; b < fullBlocks; ++b) {
+            const uint32_t w0 = srcRow[0];
+            const uint32_t w1 = srcRow[1];
+            const uint32_t w2 = srcRow[2];
+            const uint32_t w3 = srcRow[3];
+
+            dstY[0] = (w0 >> 10 & 0x3FF) << 6;  // Y0
+            dstY[1] = (w1 & 0x3FF) << 6;        // Y1
+            dstY[2] = (w1 >> 20 & 0x3FF) << 6;  // Y2
+            dstY[3] = (w2 >> 10 & 0x3FF) << 6;  // Y3
+            dstY[4] = (w3 & 0x3FF) << 6;        // Y4
+            dstY[5] = (w3 >> 20 & 0x3FF) << 6;  // Y5
+
+            dstUV[0] = (w0 & 0x3FF) << 6;        // U0
+            dstUV[1] = (w0 >> 20 & 0x3FF) << 6;  // V0
+            dstUV[2] = (w1 >> 10 & 0x3FF) << 6;  // U1
+            dstUV[3] = (w2 & 0x3FF) << 6;        // V1
+            dstUV[4] = (w2 >> 20 & 0x3FF) << 6;  // U2
+            dstUV[5] = (w3 >> 10 & 0x3FF) << 6;  // V2
+
+            srcRow += 4;
+            dstY += 6;
+            dstUV += 6;
+        }
+
+        if (tailPixels > 0) {
+            const uint32_t w0 = srcRow[0];
+            const uint32_t w1 = srcRow[1];
+            const uint32_t w2 = srcRow[2];
+
+            dstY[0] = (w0 >> 10 & 0x3FF) << 6;   // Y0
+            dstY[1] = (w1 & 0x3FF) << 6;         // Y1
+            dstUV[0] = (w0 & 0x3FF) << 6;        // U0
+            dstUV[1] = (w0 >> 20 & 0x3FF) << 6;  // V0
+
+            if (tailPixels > 2) {
+                dstY[2] = (w1 >> 20 & 0x3FF) << 6;   // Y2
+                dstY[3] = (w2 >> 10 & 0x3FF) << 6;   // Y3
+                dstUV[2] = (w1 >> 10 & 0x3FF) << 6;  // U1
+                dstUV[3] = (w2 & 0x3FF) << 6;        // V1
             }
         }
     }
