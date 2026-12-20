@@ -3,7 +3,7 @@ name: Build FFmpeg Encoder Plugin with Static Linking
 on: workflow_dispatch
 
 env:
-  X265_VERSION: 4.3
+  X265_VERSION: 4.4
   SVT_AV1_VERSION: v4.3.0
   FFMPEG_VERSION: n9.1
 
@@ -20,7 +20,7 @@ jobs:
             arch: x86_64
             bundle_target: Linux-x86-64
             extra_packages: >
-              gcc-12 g++-12 libnuma-dev liblzma-dev libbz2-dev libass-dev libgnutls28-dev libva-dev zlib1g-dev
+              gcc-12 g++-12 liblzma-dev libbz2-dev libass-dev libgnutls28-dev libva-dev zlib1g-dev
 
           - target: windows
             runs-on: ubuntu-22.04
@@ -163,7 +163,7 @@ jobs:
         if: ${{ !startsWith(matrix.target, 'macos') }}
         run: |
           cd ffmpeg_sources
-          git clone --depth 1 --branch sdk/12.0 https://github.com/FFmpeg/nv-codec-headers.git
+          git clone --depth 1 --branch sdk/13.0 https://github.com/FFmpeg/nv-codec-headers.git
           cd nv-codec-headers
           make
           make install PREFIX=$PREFIX
@@ -172,7 +172,7 @@ jobs:
         if: matrix.target == 'linux' || matrix.target == 'windows'
         run: |
           cd ffmpeg_sources
-          git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git
+          git clone --depth 1 --branch v1.4.369 https://github.com/KhronosGroup/Vulkan-Headers.git
       
           cmake -S Vulkan-Headers \
                 -B Vulkan-Headers/build \
@@ -189,7 +189,7 @@ jobs:
           
           EXTRA_ARGS=""
           if [ "${{ matrix.target }}" = "linux" ]; then
-            EXTRA_ARGS='--enable-nvenc --enable-vulkan --extra-libs="-lnuma"'
+            EXTRA_ARGS='--enable-nvenc --enable-vulkan'
           elif [ "${{ matrix.target }}" = "windows" ]; then
             EXTRA_ARGS="--enable-nvenc --enable-vulkan --target-os=mingw32 --cross-prefix=$HOST-"
           elif [[ "${{ matrix.target }}" == macos* ]]; then
