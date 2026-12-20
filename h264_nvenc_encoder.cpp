@@ -6,8 +6,8 @@ const VideoEncoderInfo H264NvencEncoder::encoderInfo = {
     .fourCC = 'avc1',
     .encoder = "h264_nvenc",
     .hwAcceleration = Nvenc,
-    .qualityModes = CQP | VBR,
-    .qp = {0, 0, 51},
+    .qualityModes = CQP | CQ | VBR,
+    .qp = {0, 25, 51},
     .presets =
         {
             {0, "p1"},

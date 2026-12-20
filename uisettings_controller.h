@@ -14,6 +14,7 @@ enum QualityMode : int32_t {
     CQP = 1 << 0,
     CRF = 1 << 1,
     VBR = 1 << 2,
+    CQ = 1 << 3,
 };
 
 class UISettingsController final {

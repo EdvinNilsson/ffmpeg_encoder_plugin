@@ -281,12 +281,23 @@ StatusCode FFmpegEncoder::ApplyOptions(AVCodecContext* ctx, UISettingsController
                 av_opt_set(ctx->priv_data, "rc_mode", "cqp", 0);
                 av_opt_set_int(ctx->priv_data, "qp",
                                encoderInfo.fourCC == 'av01' ? settings.GetQP() * 4 : settings.GetQP(), 0);
+            } else if (encoderInfo.hwAcceleration == Nvenc) {
+                av_opt_set(ctx->priv_data, "rc", "constqp", 0);
+                av_opt_set_int(ctx->priv_data, "qp",
+                               encoderInfo.fourCC == 'av01' ? settings.GetQP() * 4 : settings.GetQP(), 0);
             } else {
-                av_opt_set_int(ctx->priv_data, encoderInfo.hwAcceleration == Nvenc ? "cq" : "qp", settings.GetQP(), 0);
+                av_opt_set_int(ctx->priv_data, "qp", settings.GetQP(), 0);
             }
             break;
         case CRF:
             av_opt_set_int(ctx->priv_data, "crf", settings.GetQP(), 0);
+            break;
+        case CQ:
+            if (encoderInfo.hwAcceleration == Nvenc) {
+                av_opt_set(ctx->priv_data, "rc", "vbr", 0);
+                av_opt_set_int(ctx->priv_data, "cq", settings.GetQP(), 0);
+                ctx->bit_rate = 0;
+            }
             break;
         case VBR:
             if (encoderInfo.hwAcceleration == Vulkan) {

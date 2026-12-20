@@ -107,6 +107,8 @@ void UISettingsController::SetFirstSupportedQualityMode() {
     if (!(qualityMode & videoEncoderInfo.qualityModes)) {
         if (videoEncoderInfo.qualityModes & CRF)
             qualityMode = CRF;
+        else if (videoEncoderInfo.qualityModes & CQ)
+            qualityMode = CQ;
         else if (videoEncoderInfo.qualityModes & CQP)
             qualityMode = CQP;
         else if (videoEncoderInfo.qualityModes & VBR)
@@ -162,8 +164,13 @@ StatusCode UISettingsController::RenderVideoQuality(HostListRef* settingsList) c
             valuesVec.push_back(CRF);
         }
 
-        if (videoEncoderInfo.qualityModes & CQP) {
+        if (videoEncoderInfo.qualityModes & CQ) {
             textsVec.emplace_back("Constant Quality");
+            valuesVec.push_back(CQ);
+        }
+        
+        if (videoEncoderInfo.qualityModes & CQP) {
+            textsVec.emplace_back("Constant QP");
             valuesVec.push_back(CQP);
         }
 
@@ -184,7 +191,7 @@ StatusCode UISettingsController::RenderVideoQuality(HostListRef* settingsList) c
     {
         HostUIConfigEntryRef item(qpId);
         const char* pLabel = nullptr;
-        if (videoEncoderInfo.hwAcceleration == Nvenc && qp == 0) {
+        if (videoEncoderInfo.hwAcceleration == Nvenc && qualityMode == CQ && qp == 0) {
             pLabel = "(automatic)";
         } else if (qp < videoEncoderInfo.qp[2] / 3) {
             pLabel = "(high)";
