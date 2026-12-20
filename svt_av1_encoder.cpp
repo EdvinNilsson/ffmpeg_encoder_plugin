@@ -25,7 +25,7 @@ const VideoEncoderInfo SvtAv1Encoder::encoderInfo = {
             {12, "12"},
         },
     .defaultPreset = 8,
-    .customParamsKey = "svtav1-params",
+    .legacyCustomParamsKey = "svtav1-params",
     .formats =
         {
             {

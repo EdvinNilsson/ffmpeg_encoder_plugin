@@ -169,7 +169,7 @@ StatusCode FFmpegEncoder::DoOpen(HostBufferRef* p_pBuff) {
     ctx->color_trc = static_cast<AVColorTransferCharacteristic>(transferFunction);
     ctx->color_range = dataRange == 1 ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
 
-    if (const StatusCode err = ApplyOptions(ctx, *settings, p_pBuff); err != errNone) return err;
+    if (const StatusCode err = ApplyOptions(ctx, *settings); err != errNone) return err;
 
     if (useHwDevice) {
         int err = av_hwdevice_ctx_create(&hwDeviceCtx, hwDeviceType, nullptr, nullptr, 0);
@@ -230,24 +230,51 @@ StatusCode FFmpegEncoder::DoOpen(HostBufferRef* p_pBuff) {
         av_log_default_callback(ptr, level, fmt, vl);
     };
 
+    AVDictionary* options = nullptr;
+    int ret = av_dict_parse_string(&options, settings->GetCustomOptions().c_str(), "=", " ,", 0);
+    if (ret < 0) {
+        const std::string error = "Invalid format for custom options. Example: " +
+                                  (encoderInfo.legacyCustomParamsKey ? std::string(encoderInfo.legacyCustomParamsKey) +
+                                                                           "=keyint=240:aq-mode=1 maxrate=10M"
+                                                                     : "minrate=1M maxrate=10M");
+        g_Log(logLevelError, "FFmpeg Plugin :: %s", error.c_str());
+        p_pBuff->SetProperty(pIOCustomErrorString, propTypeString, error.c_str(), static_cast<int>(error.size()));
+        av_dict_free(&options);
+        return errInvalidParam;
+    }
+
     av_log_set_callback(logCallback);
 
-    const int ret = avcodec_open2(ctx, codec, nullptr);
+    ret = avcodec_open2(ctx, codec, &options);
 
     av_log_set_callback(av_log_default_callback);
 
-    if (ret < 0) {
-        g_Log(logLevelError, "FFmpeg Plugin :: Failed to open encoder context");
-        if (!logs.empty()) {
-            p_pBuff->SetProperty(pIOCustomErrorString, propTypeString, logs.c_str(), static_cast<int>(logs.size()));
-        }
-        return errNoCodec;
+    if (!logs.empty()) {
+        g_Log(logLevelError, "FFmpeg Plugin :: Invalid encoder params");
+        p_pBuff->SetProperty(pIOCustomErrorString, propTypeString, logs.c_str(), static_cast<int>(logs.size()));
+        av_dict_free(&options);
+        return errInvalidParam;
     }
 
-    if (!logs.empty()) {
-        g_Log(logLevelError, "FFmpeg Plugin :: Invalid custom encoder params");
-        p_pBuff->SetProperty(pIOCustomErrorString, propTypeString, logs.c_str(), static_cast<int>(logs.size()));
+    if (av_dict_count(options) > 0) {
+        std::string error = std::string("Unsupported custom option") + (av_dict_count(options) == 1 ? "" : "s") + ": ";
+        const std::string delimiter = ", ";
+        const AVDictionaryEntry* entry = nullptr;
+        while ((entry = av_dict_iterate(options, entry))) {
+            error += entry->key + delimiter;
+        }
+        error.erase(error.length() - delimiter.size());
+        g_Log(logLevelError, "FFmpeg Plugin :: %s", error.c_str());
+        p_pBuff->SetProperty(pIOCustomErrorString, propTypeString, error.c_str(), static_cast<int>(error.size()));
+        av_dict_free(&options);
         return errInvalidParam;
+    }
+
+    av_dict_free(&options);
+
+    if (ret < 0) {
+        g_Log(logLevelError, "FFmpeg Plugin :: Failed to open encoder context");
+        return errNoCodec;
     }
 
     pkt = av_packet_alloc();
@@ -271,7 +298,7 @@ StatusCode FFmpegEncoder::DoOpen(HostBufferRef* p_pBuff) {
     return errNone;
 }
 
-StatusCode FFmpegEncoder::ApplyOptions(AVCodecContext* ctx, UISettingsController& settings, HostBufferRef* p_pBuff) {
+StatusCode FFmpegEncoder::ApplyOptions(AVCodecContext* ctx, UISettingsController& settings) {
     switch (settings.GetQualityMode()) {
         case CQP:
             if (encoderInfo.hwAcceleration == Vaapi) {
@@ -324,16 +351,6 @@ StatusCode FFmpegEncoder::ApplyOptions(AVCodecContext* ctx, UISettingsController
         if (const auto tune = encoderInfo.tunes.find(settings.GetTune());
             tune != encoderInfo.tunes.end() && tune->first >= 0) {
             av_opt_set(ctx->priv_data, "tune", tune->second.c_str(), 0);
-        }
-    }
-
-    if (encoderInfo.customParamsKey != nullptr && !settings.GetCustomParams().empty()) {
-        if (av_opt_set(ctx->priv_data, encoderInfo.customParamsKey, settings.GetCustomParams().c_str(), 0) < 0) {
-            const std::string msg =
-                "Invalid format for encoder params (" + std::string(encoderInfo.customParamsKey) + ").";
-            g_Log(logLevelError, "FFmpeg Plugin :: %s", msg.c_str());
-            p_pBuff->SetProperty(pIOCustomErrorString, propTypeString, msg.c_str(), static_cast<int>(msg.size()));
-            return errInvalidParam;
         }
     }
 

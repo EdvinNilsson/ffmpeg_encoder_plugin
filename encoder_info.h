@@ -32,7 +32,7 @@ struct VideoEncoderInfo {
     int defaultPreset{};
     std::map<int, std::string> tunes{};
     int defaultTune{-1};
-    const char* customParamsKey{};
+    const char* legacyCustomParamsKey{};
     std::vector<VideoEncoderFormat> formats{};
     bool isVaapiRadeonSi{};
 };

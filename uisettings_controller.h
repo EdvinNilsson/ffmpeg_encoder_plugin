@@ -36,7 +36,7 @@ class UISettingsController final {
     int32_t GetBitRate() const;
     int32_t GetPreset() const;
     int32_t GetTune() const;
-    const std::string& GetCustomParams() const;
+    const std::string& GetCustomOptions() const;
 
    private:
     SettingsType type;
@@ -48,14 +48,15 @@ class UISettingsController final {
     int32_t bitRate{};
     int32_t preset{};
     int32_t tune{};
-    std::string customParams;
+    std::string customOptions;
 
     std::string qualityModeId;
     std::string qpId;
     std::string bitrateId;
     std::string presetId;
     std::string tuneId;
-    std::string customParamsId;
+    std::string legacyCustomParamsId;
+    std::string customOptionsId;
 };
 
 }

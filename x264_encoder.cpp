@@ -33,7 +33,7 @@ const VideoEncoderInfo X264Encoder::encoderInfo = {
             {6, "fastdecode"},
             {7, "zerolatency"},
         },
-    .customParamsKey = "x264-params",
+    .legacyCustomParamsKey = "x264-params",
     .formats =
         {
             {

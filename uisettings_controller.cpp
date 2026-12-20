@@ -38,9 +38,12 @@ void UISettingsController::Load(IPropertyProvider* values) {
     values->GetINT32(presetId.c_str(), preset);
     values->GetINT32(tuneId.c_str(), tune);
 
-    std::string customParamsStr;
-    if (values->GetString(customParamsId.c_str(), customParamsStr)) {
-        customParams = customParamsStr;
+    if (type == VideoSettings && !values->GetString(customOptionsId.c_str(), customOptions) &&
+        videoEncoderInfo.legacyCustomParamsKey != nullptr) {
+        std::string legacyCustomParams;
+        if (values->GetString(legacyCustomParamsId.c_str(), legacyCustomParams) && !legacyCustomParams.empty()) {
+            customOptions = std::string(videoEncoderInfo.legacyCustomParamsKey) + "=" + legacyCustomParams;
+        }
     }
 }
 
@@ -100,7 +103,8 @@ void UISettingsController::InitDefaults() {
     bitrateId = prefix + "bitrate";
     presetId = prefix + "preset";
     tuneId = prefix + "tune";
-    customParamsId = prefix + "custom_params";
+    legacyCustomParamsId = prefix + "custom_params";
+    customOptionsId = prefix + "custom_options";
 }
 
 void UISettingsController::SetFirstSupportedQualityMode() {
@@ -220,20 +224,20 @@ StatusCode UISettingsController::RenderVideoQuality(HostListRef* settingsList) c
         }
     }
 
-    if (videoEncoderInfo.customParamsKey != nullptr) {
-        {
-            HostUIConfigEntryRef item("separator");
-            item.MakeSeparator();
-            if (!item.IsSuccess() || !settingsList->Append(&item)) {
-                g_Log(logLevelError, "FFmpeg Plugin :: Failed to populate separator");
-                return errFail;
-            }
-        }
-
-        HostUIConfigEntryRef item(customParamsId);
-        item.MakeTextBox("Encoder Params", customParams, "");
+    {
+        HostUIConfigEntryRef item(customOptionsId + "_separator");
+        item.MakeSeparator();
         if (!item.IsSuccess() || !settingsList->Append(&item)) {
-            g_Log(logLevelError, "FFmpeg Plugin :: Failed to populate custom params UI entry");
+            g_Log(logLevelError, "FFmpeg Plugin :: Failed to populate separator");
+            return errFail;
+        }
+    }
+
+    {
+        HostUIConfigEntryRef item(customOptionsId);
+        item.MakeTextBox("Custom Options", customOptions, " ");
+        if (!item.IsSuccess() || !settingsList->Append(&item)) {
+            g_Log(logLevelError, "FFmpeg Plugin :: Failed to populate custom options UI entry");
             return errFail;
         }
     }
@@ -266,4 +270,4 @@ int32_t UISettingsController::GetPreset() const { return preset; }
 
 int32_t UISettingsController::GetTune() const { return tune; }
 
-const std::string& UISettingsController::GetCustomParams() const { return customParams; }
+const std::string& UISettingsController::GetCustomOptions() const { return customOptions; }

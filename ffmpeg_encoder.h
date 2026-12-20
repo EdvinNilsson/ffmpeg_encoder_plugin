@@ -22,7 +22,7 @@ class FFmpegEncoder : public IPluginCodecRef {
     static StatusCode GetEncoderSettings(HostPropertyCollectionRef* values, HostListRef* settingsList,
                                          const VideoEncoderInfo& encoderInfo);
     StatusCode DoOpen(HostBufferRef* p_pBuff) override;
-    virtual StatusCode ApplyOptions(AVCodecContext* ctx, UISettingsController& settings, HostBufferRef* p_pBuff);
+    virtual StatusCode ApplyOptions(AVCodecContext* ctx, UISettingsController& settings);
     StatusCode DoProcess(HostBufferRef* p_pBuff) override;
     void DoFlush() override;
 

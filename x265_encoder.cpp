@@ -31,7 +31,7 @@ const VideoEncoderInfo X265Encoder::encoderInfo = {
             {4, "zerolatency"},
             {5, "animation"},
         },
-    .customParamsKey = "x265-params",
+    .legacyCustomParamsKey = "x265-params",
     .formats =
         {
             {
