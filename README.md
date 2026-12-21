@@ -41,6 +41,8 @@ If the hardware-accelerated VAAPI encoders are missing in Resolve, you may lack 
   - Standalone: `/Library/Application Support/Blackmagic Design/DaVinci Resolve/IOPlugins/`
   - Mac App Store: `~/Library/Containers/com.blackmagic-design.DaVinciResolveAppStore/Data/Library/Application Support/IOPlugins/`
 
+The precompiled build is Apple Silicon only; see below for how to build for Intel.
+
 ## Build instructions
 
 ### Linux

@@ -32,14 +32,7 @@ jobs:
             extra_packages: >
               mingw-w64 gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 pkg-config-mingw-w64-x86-64
 
-          - target: macos-intel
-            runs-on: macos-26-intel
-            cc: clang
-            cxx: clang++
-            arch: x86_64
-            bundle_target: MacOS-x86-64
-
-          - target: macos-arm64
+          - target: macos
             runs-on: macos-26
             cc: clang
             cxx: clang++
@@ -59,14 +52,14 @@ jobs:
         -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
         -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/ffmpeg
         ${{ matrix.target == 'windows' && '-DCMAKE_SYSTEM_NAME=Windows' || '' }}
-        ${{ startsWith(matrix.target, 'macos') && format('-DCMAKE_OSX_ARCHITECTURES={0}', matrix.arch) || '' }}
+        ${{ matrix.target == 'macos' && format('-DCMAKE_OSX_ARCHITECTURES={0}', matrix.arch) || '' }}
 
     steps:
       - uses: actions/checkout@v6
 
       - name: Dependencies
         run: |
-          if [[ "${{ matrix.target }}" == macos* ]]; then
+          if [[ "${{ matrix.target }}" == "macos" ]]; then
             brew install --quiet \
               cmake meson ninja nasm yasm pkg-config \
               autoconf automake libtool coreutils
@@ -89,7 +82,7 @@ jobs:
             EXTRA_ARGS="--host=$HOST --cross-prefix=$HOST-"
           fi
           
-          if [[ "${{ matrix.target }}" == macos* ]]; then
+          if [[ "${{ matrix.target }}" == "macos" ]]; then
             export CFLAGS="-arch $ARCH"
             export CXXFLAGS="-arch $ARCH"
             export LDFLAGS="-arch $ARCH"
@@ -132,7 +125,7 @@ jobs:
           
           mv libx265.a libx265_main.a
           
-          if [[ "${{ matrix.target }}" == macos* ]]; then
+          if [[ "${{ matrix.target }}" == "macos" ]]; then
             libtool -static -o libx265.a libx265_main.a libx265_main10.a
           else
             printf '%s\n' \
@@ -160,7 +153,7 @@ jobs:
           cmake --install .
 
       - name: Install nv-codec-headers
-        if: ${{ !startsWith(matrix.target, 'macos') }}
+        if: matrix.target != 'macos'
         run: |
           cd ffmpeg_sources
           git clone --depth 1 --branch sdk/13.0 https://github.com/FFmpeg/nv-codec-headers.git
@@ -192,7 +185,7 @@ jobs:
             EXTRA_ARGS='--enable-nvenc --enable-vulkan'
           elif [ "${{ matrix.target }}" = "windows" ]; then
             EXTRA_ARGS="--enable-nvenc --enable-vulkan --target-os=mingw32 --cross-prefix=$HOST-"
-          elif [[ "${{ matrix.target }}" == macos* ]]; then
+          elif [[ "${{ matrix.target }}" == "macos" ]]; then
             EXTRA_ARGS='--cc=clang --cxx=clang++ --ld=clang++ --disable-videotoolbox --disable-avfoundation --disable-coreimage --disable-xlib'
             export CFLAGS="-arch $ARCH"
             export CXXFLAGS="-arch $ARCH"
@@ -247,39 +240,8 @@ jobs:
           path: bundle
           retention-days: 1
   
-  macos-universal:
-    needs: build
-
-    runs-on: macos-26
-
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: ffmpeg_encoder_plugin-macos-intel
-          path: intel
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: ffmpeg_encoder_plugin-macos-arm64
-          path: arm64
-
-      - name: Create universal binary
-        run: |
-          mkdir -p bundle/ffmpeg_encoder_plugin.dvcp.bundle/Contents/MacOS
-
-          lipo -create \
-            intel/ffmpeg_encoder_plugin.dvcp.bundle/Contents/MacOS-x86-64/ffmpeg_encoder_plugin.dvcp \
-            arm64/ffmpeg_encoder_plugin.dvcp.bundle/Contents/MacOS/ffmpeg_encoder_plugin.dvcp \
-            -output bundle/ffmpeg_encoder_plugin.dvcp.bundle/Contents/MacOS/ffmpeg_encoder_plugin.dvcp
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ffmpeg_encoder_plugin-macos-universal
-          path: bundle
-          retention-days: 1
-  
   bundle:
-    needs: [ build, macos-universal ]
+    needs: build
     
     runs-on: ubuntu-22.04
     
@@ -296,7 +258,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: ffmpeg_encoder_plugin-macos-universal
+          name: ffmpeg_encoder_plugin-macos
           path: bundle
 
       - uses: actions/upload-artifact@v7
